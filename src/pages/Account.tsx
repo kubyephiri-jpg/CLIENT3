@@ -37,6 +37,7 @@ export const Account: React.FC = () => {
   const userId = auth.currentUser?.uid;
   const { profile, uploadProfilePicture, updateProfile } = useUserProfile(userId);
   const [uploading, setUploading] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const { isDark, toggleTheme } = useTheme();
   const [callPermissionStatus, setCallPermissionStatus] = useState<Awaited<ReturnType<typeof getCallPermissionStatus>>>(null);
 
@@ -130,7 +131,7 @@ export const Account: React.FC = () => {
     {
       title: 'Account Actions',
       items: [
-        { icon: LogOut, label: 'Log out', action: handleLogout, danger: false },
+        { icon: LogOut, label: 'Log out', action: () => setConfirmLogout(true), danger: false },
         { icon: Trash2, label: 'Delete account', action: () => {}, danger: true }
       ]
     }
@@ -296,6 +297,19 @@ export const Account: React.FC = () => {
           ))}
         </div>
       </ScrollableSection>
+
+      {confirmLogout && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6" onClick={() => setConfirmLogout(false)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-800" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Log out?</h3>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">Are you sure you want to log out of your account?</p>
+            <div className="mt-5 flex gap-3">
+              <button type="button" className="flex-1 rounded-xl border border-gray-300 py-3 font-semibold text-gray-800 dark:border-gray-600 dark:text-gray-100" onClick={() => setConfirmLogout(false)}>Cancel</button>
+              <button type="button" className="flex-1 rounded-xl bg-[#5B2EFF] py-3 font-semibold text-white" onClick={() => { setConfirmLogout(false); handleLogout(); }}>Log out</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <BottomNavigation activeTab="account" />
     </div>
