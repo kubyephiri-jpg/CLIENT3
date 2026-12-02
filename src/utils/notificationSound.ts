@@ -15,6 +15,7 @@ class SoundManager {
     this.sounds.store = new Audio('/sounds/store.mp3');
     this.sounds.picked = new Audio('/sounds/picked.mp3');
     this.sounds.delivered = new Audio('/sounds/delivered.mp3');
+    this.sounds.arrival = new Audio('/sounds/arrival.mp3');
 
     Object.values(this.sounds).forEach((audio) => {
       audio.preload = 'auto';
@@ -44,7 +45,7 @@ class SoundManager {
     window.addEventListener('pointerdown', unlock, { once: true });
   }
 
-  play(name: 'message' | 'arrived' | 'accepted' | 'ready' | 'readyy' | 'closed' | 'stock' | 'store' | 'picked' | 'delivered') {
+  play(name: 'message' | 'arrived' | 'accepted' | 'ready' | 'readyy' | 'closed' | 'stock' | 'store' | 'picked' | 'delivered' | 'arrival') {
     const audio = this.sounds[name];
     if (!audio) return;
 

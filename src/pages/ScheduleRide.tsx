@@ -2,9 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, X, ChevronLeft, ChevronRight, ChevronDown, Edit, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAppContent } from '../hooks/useAppContent';
+import { InfoModal } from '../components/InfoModal';
 
 export const ScheduleRide: React.FC = () => {
   const navigate = useNavigate();
+  const sched = useAppContent('clientSchedule');
+  const [showTerms, setShowTerms] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedTime, setSelectedTime] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -293,7 +297,7 @@ export const ScheduleRide: React.FC = () => {
         </div>
 
         {/* Terms Link */}
-        <button className="text-[#5B2EFF] font-medium">
+        <button onClick={() => setShowTerms(true)} className="text-[#5B2EFF] font-medium">
           Terms of Scheduled Rides
         </button>
       </motion.div>
@@ -587,6 +591,7 @@ export const ScheduleRide: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      <InfoModal open={showTerms} title={sched.termsTitle} body={sched.termsBody} onClose={() => setShowTerms(false)} />
     </motion.div>
   );
 };

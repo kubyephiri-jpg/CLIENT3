@@ -4,6 +4,7 @@ import { ArrowLeft, Camera, Pencil, Loader2, AlertCircle, Check, X } from 'lucid
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../config/firebase';
 import { useUserProfile } from '../hooks/useUserProfile';
+import { authedPost } from '../services/backendApi';
 
 type EditableField = 'name' | 'phone' | 'email';
 
@@ -121,6 +122,7 @@ export const PersonalInfo: React.FC = () => {
         profilePicture: profile?.profilePicture,
       });
       setEditField(null);
+      authedPost('/client/profile-check', {}).catch(() => {});
     } catch {
       setSaveError('Failed to save. Please try again.');
     } finally {
@@ -141,6 +143,7 @@ export const PersonalInfo: React.FC = () => {
         email: profile?.email || '',
         profilePicture: secureUrl,
       });
+      authedPost('/client/profile-check', {}).catch(() => {});
     } catch (err) {
       console.error('Failed to upload profile picture:', err);
       setPhotoError('Failed to upload photo. Please try again.');

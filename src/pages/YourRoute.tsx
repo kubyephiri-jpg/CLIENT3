@@ -6,6 +6,7 @@ import { MapLibreMap, MapMarker } from '../components/MapLibreMap';
 import { ScrollableSection } from '../components/ScrollableSection';
 import { apiPost } from '../config/api';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { useOffers } from '../hooks/useOffers';
 import { searchAddresses, getRecentAddresses, saveRecentAddress, GeoapifyAddress, RECENT_ADDRESSES_UPDATED_EVENT } from '../services/geoapifyService';
 
 interface YourRouteProps {
@@ -20,6 +21,7 @@ export const YourRoute: React.FC<YourRouteProps> = ({ onRouteComplete }) => {
   const { address: currentLocation, loading: locationLoading, latitude: geoLat, longitude: geoLng } = useGeolocation();
 
   const serviceType: ServiceType = location.state?.serviceType || 'ride';
+  const { offers } = useOffers();
   const editMode = location.state?.editMode === true;
   const editOrderId: string | undefined = location.state?.orderId;
   const editOrderType: string | undefined = location.state?.orderType;
@@ -596,6 +598,11 @@ navigate('/select-ride', {
           <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Your route</h1>
           <div className="w-10" />
         </div>
+        {serviceType === 'ride' && offers.freeRide.active && (
+          <div className="mt-3 rounded-xl bg-[#f3f0ff] dark:bg-[#241a4d] px-3 py-2 text-sm text-[#5B2EFF] font-medium">
+            🎉 Free trip activated! It can take you to an address up to {offers.freeRide.maxKm} km away.
+          </div>
+        )}
       </motion.div>
 
       {/* Route Form */}

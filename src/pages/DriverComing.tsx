@@ -7,6 +7,8 @@ import { ScrollableSection } from '../components/ScrollableSection';
 import { MapLibreMap, MapMarker } from '../components/MapLibreMap';
 import { MessagePanel } from '../components/MessagePanel';
 import { RatingModal } from '../components/RatingModal';
+import { CancelTripSheet } from '../components/CancelTripSheet';
+import { authedPost } from '../services/backendApi';
 import { firebaseService } from '../services/firebaseService';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useUserProfile } from '../hooks/useUserProfile';
@@ -19,9 +21,9 @@ import polylineLib from '@mapbox/polyline';
 import { soundManager } from '../utils/notificationSound';
 import { usePreventBack } from '../hooks/usePreventBack';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { metersBetween } from '../utils/routeFollow';
 import { 
   subscribeToOrder, 
-  cancelOrder, 
   markOrderRated,
   Order, 
   OrderStatus
@@ -134,6 +136,8 @@ export const DriverComing: React.FC<DriverComingProps> = ({
   const [isMessagePanelOpen, setIsMessagePanelOpen] = useState(false);
   const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
   const [showCancelConfirmation, setShowCancelConfirmation] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState('');
   usePreventBack(!['completed', 'cancelled', 'delivered'].includes(rideStatus) || isRatingModalOpen);
   const [foodOrderDetails, setFoodOrderDetails] = useState<any>(null);
   const [serviceRequestDetails, setServiceRequestDetails] = useState<any>(null);
@@ -411,40 +415,45 @@ export const DriverComing: React.FC<DriverComingProps> = ({
     });
   };
 
-  const handleCancelClick = () => setShowCancelConfirmation(true);
+  // Arrival tone: plays once when the vehicle enters the destination zone, even if the driver has not marked the trip complete.
+  useEffect(() => {
+    if (isFood || !orderId || !driverLocation) return;
+    if (!['started', 'in_progress'].includes(rideStatus)) return;
+    const key = `arrivalTone:${orderId}`;
+    try { if (sessionStorage.getItem(key)) return; } catch { /* ignore */ }
+    const d: any = firestoreRideData || orderData || {};
+    const lat = Number(d.dropLat ?? d.destinationLocation?.lat ?? d.destinationLocation?.latitude);
+    const lng = Number(d.dropLng ?? d.destinationLocation?.lng ?? d.destinationLocation?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (metersBetween(driverLocation.lat, driverLocation.lng, lat, lng) <= 60) {
+      try { sessionStorage.setItem(key, '1'); } catch { /* ignore */ }
+      soundManager.play('arrival');
+    }
+  }, [driverLocation, rideStatus, orderId, isFood, firestoreRideData, orderData]);
+
+  const handleCancelClick = () => { setCancelError(''); setShowCancelConfirmation(true); };
   const handleWaitForDriver = () => setShowCancelConfirmation(false);
 
-  const handleConfirmCancel = async () => {
+  // The client picks a reason first; the backend cancels, saves the reason with a code and updates the driver's score.
+  const handleConfirmCancel = async (reasonCode: string, reasonText: string) => {
+    const orderIdToCancel = orderId || currentRide?.id || currentRideId;
+    if (!orderIdToCancel) return;
+    setCancelBusy(true);
+    setCancelError('');
     try {
-      const orderIdToCancel = orderId || currentRide?.id || currentRideId;
-      if (!orderIdToCancel) return;
-
-      // Use unified cancel order service
-      await cancelOrder(orderIdToCancel, 'User cancelled ride');
-      
+      await authedPost('/cancelTripWithReason', { orderId: orderIdToCancel, reasonCode, reasonText });
       setShowCancelConfirmation(false);
-
-      // Clear localStorage
       localStorage.removeItem('currentOrderId');
       localStorage.removeItem('currentOrderType');
-
-      navigate('/what-went-wrong', {
-        state: {
-          orderId: orderIdToCancel,
-          userId: profile?.id || 'user123',
-          userName: profile?.name || 'Unknown User',
-          destination: finalDestination,
-          pickup: finalPickup,
-          stops: finalStops,
-          carType: finalCarType,
-          price: finalPrice
-        }
-      });
-    } catch (error) {
+      navigate('/', { replace: true });
+    } catch (error: any) {
       console.error('Error cancelling order:', error);
-      setShowCancelConfirmation(false);
+      setCancelError(error?.message || 'Could not cancel. Please try again.');
+    } finally {
+      setCancelBusy(false);
     }
   };
+  const canCancelTrip = !isFood && ['accepted', 'arriving', 'arrived', 'started', 'in_progress'].includes(rideStatus);
 
   const isMessageDisabled = rideStatus === 'pending' || rideStatus === 'completed';
   const hasAssignedDriver = Boolean(driverInfo?.id || firestoreRideData?.driverId || orderData.driverId);
@@ -623,11 +632,6 @@ export const DriverComing: React.FC<DriverComingProps> = ({
           {/* Cancel + Message Row */}
           <motion.div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
             <div className="flex items-center justify-between">
-              {rideStatus !== 'arrived' && rideStatus !== 'in_progress' && rideStatus !== 'started' && (
-                <button onClick={handleCancelClick} className="text-sm text-red-600 font-medium hover:text-red-700 transition-colors">
-                  Cancel ride
-                </button>
-              )}
               <motion.p
                 animate={{
                   scale: [1, 1.05, 1],
@@ -792,6 +796,14 @@ export const DriverComing: React.FC<DriverComingProps> = ({
                   </motion.div>
                 </>
               )}
+              {canCancelTrip && (
+                <button
+                  onClick={handleCancelClick}
+                  className="w-full mt-2 mb-6 py-4 rounded-2xl border-2 border-red-200 text-red-600 font-semibold bg-red-50 dark:bg-transparent dark:border-red-900"
+                >
+                  Cancel trip
+                </button>
+              )}
             </div>
           </ScrollableSection>
         </div>
@@ -811,62 +823,13 @@ export const DriverComing: React.FC<DriverComingProps> = ({
     )}
   </AnimatePresence>
 
-  {/* Cancel Confirmation Modal */}
-  <AnimatePresence>
-        {showCancelConfirmation && (
-          <motion.div
-            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              className="bg-white rounded-3xl p-6 max-w-sm w-full relative"
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-            >
-              <button
-                onClick={handleWaitForDriver}
-                className="absolute top-4 right-4 w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center hover:bg-gray-300"
-              >
-                <X size={20} className="text-gray-600" />
-              </button>
-
-              <div className="text-center mb-6">
-                <div className="relative inline-block">
-                  <div className="w-24 h-24 bg-pink-100 rounded-full flex items-center justify-center mb-4">
-                    <span className="text-4xl">👨🏽‍💼</span>
-                  </div>
-                  <div className="absolute -bottom-2 -right-2 w-8 h-8 bg-red-500 rounded-full flex items-center justify-center">
-                    <X size={16} className="text-white" />
-                  </div>
-                </div>
-              </div>
-
-              <h3 className="text-2xl font-bold text-gray-900 mb-4 text-center">Are you sure?</h3>
-              <p className="text-gray-600 text-center mb-8 leading-relaxed">
-                Do you really want to cancel the ride? Rebooking may not get you there faster.
-              </p>
-
-              <div className="space-y-3">
-                <button
-                  onClick={handleConfirmCancel}
-                  className="w-full bg-red-500 text-white py-4 rounded-2xl font-semibold text-lg hover:bg-red-600"
-                >
-                  Cancel ride
-                </button>
-                <button
-                  onClick={handleWaitForDriver}
-                  className="w-full bg-gray-100 text-gray-800 py-4 rounded-2xl font-semibold text-lg hover:bg-gray-200"
-                >
-                  Wait for driver
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+  <CancelTripSheet
+        open={showCancelConfirmation}
+        busy={cancelBusy}
+        error={cancelError}
+        onClose={handleWaitForDriver}
+        onConfirm={handleConfirmCancel}
+      />
 
       <MessagePanel
         isOpen={isMessagePanelOpen}

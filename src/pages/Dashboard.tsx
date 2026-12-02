@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, Calendar, Clock, Loader2 } from 'lucide-react';
+import { Search, Calendar, Clock, Loader2, X } from 'lucide-react';
+import { useAppContent } from '../hooks/useAppContent';
+import { MediaSlot } from '../components/MediaSlot';
+import { NotificationBell } from '../components/NotificationBell';
+import { useClientNotifications } from '../hooks/useClientNotifications';
+import { auth } from '../config/firebase';
 import { DraggablePanel } from '../components/DraggablePanel';
 import { ScrollableSection } from '../components/ScrollableSection';
 import { BottomNavigation } from '../components/BottomNavigation';
@@ -26,6 +31,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSearchSelect }) => {
   const [recentAddresses, setRecentAddresses] = useState<GeoapifyAddress[]>([]);
   const [isLoadingRecentAddress, setIsLoadingRecentAddress] = useState(false);
   const nearbyDrivers = useNearbyDrivers(latitude, longitude);
+  const content = useAppContent('clientDashboard');
+  const notifs = useClientNotifications(auth.currentUser?.uid);
+  // Banner shows every time the dashboard loads; X hides it until the next load.
+  const [bannerClosed, setBannerClosed] = useState(false);
+  const showBanner = content.banner.enabled && !!(content.banner.text || content.banner.image) && !bannerClosed;
 
   const maxPanelHeight = 600;
   const minPanelHeight = 175;
@@ -121,9 +131,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSearchSelect }) => {
   };
 
   const serviceButtons = [
-    { id: 'rides', label: 'Rides', description: "Let's get moving", icon: '🚗', action: handleRidesClick },
-    { id: 'schedule', label: 'Schedule', description: 'Book ahead', icon: '📅' },
-    { id: 'aletwende', label: 'Aletwende Send', description: 'Package delivery', icon: '📦', action: handleAletwendeClick }
+    { id: 'rides', label: 'Rides', description: "Let's get moving", icon: '🚗', media: content.rideCard, action: handleRidesClick },
+    { id: 'schedule', label: 'Schedule', description: 'Book ahead', icon: '📅', media: content.scheduleCard },
+    { id: 'aletwende', label: 'Aletwende Send', description: 'Package delivery', icon: '📦', media: content.sendCard, action: handleAletwendeClick }
   ];
 
   return (
@@ -142,6 +152,29 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSearchSelect }) => {
         />
       </div>
       
+      {showBanner && (
+        <motion.div
+          key={content.banner.id || content.banner.text}
+          className="absolute left-4 right-4 top-28 z-20 bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden"
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <button
+            onClick={() => setBannerClosed(true)}
+            className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-black/50 flex items-center justify-center"
+            aria-label="Close"
+          >
+            <X size={16} className="text-white" />
+          </button>
+          {content.banner.image && <img src={content.banner.image} alt="" className="w-full h-32 object-cover" />}
+          {content.banner.text && (
+            <p className="p-3 pr-10 text-sm font-medium text-gray-900 dark:text-white">{content.banner.text}</p>
+          )}
+        </motion.div>
+      )}
+
+      <NotificationBell items={notifs.items} unread={notifs.unread} onOpened={notifs.markAllRead} />
+
       <DraggablePanel
         initialHeight={450}
         maxHeight={maxPanelHeight}
@@ -152,7 +185,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSearchSelect }) => {
         <div className="relative">
           {/* Let's go places header - stays in place */}
           <h1 className="text-xl font-bold text-gray-900 dark:text-white mt-2 mb-3">
-            Let's go places.
+            {content.headline}
           </h1>
 
           {/* Service buttons - stays in place */}
@@ -175,7 +208,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSearchSelect }) => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.6 + index * 0.1 }}
               >
-                <div className="text-2xl mb-1">{service.icon}</div>
+                <div className="mb-1 flex justify-center">
+                  <MediaSlot
+                    media={service.media}
+                    className="w-full h-14 rounded-xl"
+                    fallback={<div className="text-2xl">{service.icon}</div>}
+                  />
+                </div>
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{service.label}</h3>
                 <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5">{service.description}</p>
               </motion.button>
@@ -201,7 +240,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSearchSelect }) => {
                 disabled={isRideActive}
                 className="px-4 py-3 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors border-l border-gray-200 dark:border-gray-700"
               >
-                <Calendar className="text-gray-600 dark:text-gray-300" size={20} />
+                <MediaSlot
+                  media={content.scheduleButton}
+                  className="w-5 h-5 rounded"
+                  fallback={<Calendar className="text-gray-600 dark:text-gray-300" size={20} />}
+                />
               </button>
             </div>
           </div>

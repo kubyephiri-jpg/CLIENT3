@@ -2,6 +2,10 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence, PanInfo, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { X, Plus, Calendar, Users, User, Briefcase, ChevronDown, RefreshCw } from 'lucide-react';
+import { RequestForSheet, RequestFor } from '../components/RequestForSheet';
+import { isElsewhere, metersApart } from '../utils/farFromMe';
+import { useOffers } from '../hooks/useOffers';
+import { useGeolocation } from '../hooks/useGeolocation';
 import { PromoDetailsPanel } from '../components/PromoDetailsPanel';
 import { useActiveOrder } from '../hooks/useActiveOrder';
 import { apiPost } from '../config/api';
@@ -107,6 +111,16 @@ export const SelectRide: React.FC<SelectRideProps> = ({
 
   // Promo discount (30%)
   const promoDiscount = 30;
+  const { offers } = useOffers();
+  const surgeMult = offers.surge.active ? offers.surge.multiplier : 1;
+  const rideKm = effectivePickupCoords?.lat && effectivePickupCoords?.lng && effectiveDestinationCoords?.lat && effectiveDestinationCoords?.lng
+    ? metersApart({ lat: effectivePickupCoords.lat, lng: effectivePickupCoords.lng }, { lat: effectiveDestinationCoords.lat, lng: effectiveDestinationCoords.lng }) / 1000
+    : 0;
+  const freeTripOn = serviceType === 'ride' && offers.freeRide.active;
+  const freeTripFits = freeTripOn && rideKm <= offers.freeRide.maxKm;
+  const [freeLimitOpen, setFreeLimitOpen] = useState(false);
+  const [payAnyway, setPayAnyway] = useState(false);
+  const useFree = freeTripFits && !payAnyway;
 
   // Load ride options from backend - SINGLE API CALL
   const loadRideOptions = useCallback(async () => {
@@ -334,16 +348,29 @@ export const SelectRide: React.FC<SelectRideProps> = ({
     return `${actualPickup} → ${actualDestination}${stopsText}`;
   };
 
+  const myPos = useGeolocation();
+  const [requestForOpen, setRequestForOpen] = useState(false);
+
   // Handle ride selection and navigation to confirm
-  const handleSelectRide = () => {
+  const handleSelectRide = (requestFor?: RequestFor) => {
     if (isRideActive) {
       alert('You already have an active ride.');
       return;
     }
 
+    if (freeTripOn && !freeTripFits && !payAnyway) {
+      setFreeLimitOpen(true);
+      return;
+    }
+
+    if (!requestFor && isElsewhere(effectivePickupCoords, { lat: myPos.latitude, lng: myPos.longitude })) {
+      setRequestForOpen(true);
+      return;
+    }
+
     if (selectedRide && selectedRide.enabled) {
       // Apply promo discount to price
-      const discountedPrice = Math.round(selectedRide.price * (1 - promoDiscount / 100));
+      const discountedPrice = getDiscountedPrice(selectedRide.price);
       
       // CRITICAL: Pass serviceType to ConfirmOrder so it knows which flow this is
       // For package/truck/towing, serviceType MUST be passed, NOT orderType: 'ride'
@@ -374,6 +401,8 @@ export const SelectRide: React.FC<SelectRideProps> = ({
               name: selectedRide.title,
               estimatedPrice: discountedPrice,
               originalPrice: selectedRide.price,
+              isFreeRide: useFree,
+              surgeMultiplier: surgeMult,
               eta: `${selectedRide.eta} min`,
               vehicleCategory: selectedRide.vehicleCategory,
               seats: selectedRide.seats,
@@ -381,6 +410,7 @@ export const SelectRide: React.FC<SelectRideProps> = ({
               selectedVehicle: selectedRide.category,
             },
           }),
+          requestFor: requestFor ?? { who: 'self' },
           pickupAddress: effectivePickup,
           destinationAddress: effectiveDestination,
           stops: navStops.length > 0 ? navStops : stops,
@@ -406,7 +436,8 @@ export const SelectRide: React.FC<SelectRideProps> = ({
 
   // Calculate discounted price
   const getDiscountedPrice = (price: number): number => {
-    return Math.round(price * (1 - promoDiscount / 100));
+    if (useFree) return 0;
+    return Math.round(price * surgeMult * (1 - promoDiscount / 100));
   };
 
   const hasOptions = rideOptions.length > 0;
@@ -449,6 +480,17 @@ export const SelectRide: React.FC<SelectRideProps> = ({
 
   return (
     <div className="fixed inset-0 bg-gray-100 overflow-hidden">
+      {freeLimitOpen && (
+        <div className="fixed inset-0 z-[85] bg-black/50 flex items-center justify-center px-8">
+          <div className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-sm text-center">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Your free trip</h3>
+            <p className="text-sm text-gray-600 dark:text-gray-300">Your free trip can only take you to an address not more than {offers.freeRide.maxKm} kms away.</p>
+            <button onClick={() => setFreeLimitOpen(false)} className="mt-5 w-full py-3 rounded-2xl bg-[#5B2EFF] text-white font-semibold">Change address</button>
+            <button onClick={() => { setPayAnyway(true); setFreeLimitOpen(false); }} className="mt-2 w-full py-3 rounded-2xl bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white font-semibold">Pay for this trip instead</button>
+          </div>
+        </div>
+      )}
+      <RequestForSheet open={requestForOpen} mode="ride" onClose={() => setRequestForOpen(false)} onConfirm={(r) => { setRequestForOpen(false); handleSelectRide(r); }} />
       {/* Real MapLibre Map Background */}
       <div className="absolute inset-0 z-0">
         <MapLibreMap
@@ -566,7 +608,7 @@ export const SelectRide: React.FC<SelectRideProps> = ({
           whileTap={{ scale: 0.98 }}
         >
           <span className="text-white">✓</span>
-          <span className="font-medium text-sm">{promo.discount}% promo applied</span>
+          <span className="font-medium text-sm">{useFree ? 'Free trip applied' : `${promo.discount}% promo applied`}{offers.surge.active ? ` · ${offers.surge.reason} x${surgeMult}` : ''}</span>
           <ChevronDown size={16} />
         </motion.div>
 
@@ -812,7 +854,7 @@ export const SelectRide: React.FC<SelectRideProps> = ({
           </div>
 
           <motion.button
-            onClick={handleSelectRide}
+            onClick={() => handleSelectRide()}
             disabled={isRideActive || !selectedRide?.enabled || isLoading}
             className={`w-full py-3 rounded-2xl font-bold text-base transition-colors shadow-lg ${
               isRideActive || !selectedRide?.enabled || isLoading

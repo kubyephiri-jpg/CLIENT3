@@ -78,7 +78,8 @@ export const ConfirmOrder: React.FC<ConfirmOrderProps> = ({
     pickupCoords,
     destinationCoords,
     stopCoords = [],
-    encodedPolyline
+    encodedPolyline,
+    requestFor
   } = location.state || {};
 
   // Use explicit serviceType from navigation if provided, otherwise infer
@@ -267,6 +268,12 @@ export const ConfirmOrder: React.FC<ConfirmOrderProps> = ({
       userName,
       userEmail,
       
+      // Who the trip/order is for (self or someone else with a valid +260 number)
+      isFreeRide: !!rideData?.isFreeRide,
+      surgeMultiplier: Number(rideData?.surgeMultiplier) || 1,
+      requestedFor: requestFor?.who === 'other' ? 'other' : 'self',
+      ...(requestFor?.who === 'other' && requestFor.phone ? { passengerPhone: requestFor.phone, receiverPhone: requestFor.phone } : {}),
+
       // Service identification (REQUIRED) - USING CORRECT VALUES
       serviceType: svcType,
       
@@ -371,6 +378,7 @@ export const ConfirmOrder: React.FC<ConfirmOrderProps> = ({
 
     // Create the order in the unified orders collection
     const orderId = await createOrder(orderInput);
+    if (orderData?.foodPromoApplied) { import('../services/backendApi').then(m => m.authedPost('/client/food-promo-used', {})).catch(() => {}); }
     return orderId;
   };
 

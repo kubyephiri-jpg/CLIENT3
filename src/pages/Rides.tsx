@@ -3,9 +3,14 @@ import { motion } from 'framer-motion';
 import { Info, Calendar } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { BottomNavigation } from '../components/BottomNavigation';
+import { useAppContent } from '../hooks/useAppContent';
+import { MediaSlot } from '../components/MediaSlot';
+import { InfoModal } from '../components/InfoModal';
 
 export const Rides: React.FC = () => {
   const navigate = useNavigate();
+  const content = useAppContent('clientRides');
+  const [showHow, setShowHow] = useState(false);
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
   const [hasScheduledRides] = useState(false); // This would come from your data store
 
@@ -20,7 +25,7 @@ export const Rides: React.FC = () => {
       >
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Rides</h1>
-          <button className="w-10 h-10 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
+          <button onClick={() => navigate('/rides-info')} className="w-10 h-10 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
             <Info size={20} className="text-gray-600 dark:text-gray-300" />
           </button>
         </div>
@@ -66,14 +71,15 @@ export const Rides: React.FC = () => {
       >
         {/* Calendar Icon */}
         <div className="relative mb-8">
-          <div className="w-32 h-32 bg-gray-200 dark:bg-gray-800 rounded-2xl flex items-center justify-center">
-            <Calendar size={48} className="text-gray-400" />
-          </div>
-          <div className="absolute -top-2 -right-2 w-16 h-16 bg-purple-500 rounded-full flex items-center justify-center">
-            <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center">
-              <div className="w-4 h-4 border-2 border-purple-500 rounded-full border-t-transparent animate-spin"></div>
-            </div>
-          </div>
+          <MediaSlot
+            media={content.calendarImage}
+            className="w-32 h-32 rounded-2xl"
+            fallback={
+              <div className="w-32 h-32 bg-gray-200 dark:bg-gray-800 rounded-2xl flex items-center justify-center">
+                <Calendar size={48} className="text-gray-400" />
+              </div>
+            }
+          />
         </div>
 
         {/* No rides message */}
@@ -89,7 +95,7 @@ export const Rides: React.FC = () => {
 
         {activeTab === 'upcoming' && (
           <button 
-            onClick={() => navigate('/schedule-ride')}
+            onClick={() => setShowHow(true)}
             className="text-purple-600 font-semibold hover:text-purple-700 transition-colors"
           >
             Learn how it works
@@ -114,6 +120,7 @@ export const Rides: React.FC = () => {
         </motion.div>
       )}
 
+      <InfoModal open={showHow} title={content.howTitle} body={content.howBody} onClose={() => setShowHow(false)} />
       <BottomNavigation activeTab="rides" />
     </div>
   );

@@ -128,8 +128,29 @@ const createVehicleElement = (vehicleType?: string, vehicleColor?: string, vehic
   return el;
 };
 
+
+// Pins and cards "drop" onto the map and bounce a little, like a dropped pin.
+const ensureDropStyle = () => {
+  if (typeof document === 'undefined' || document.getElementById('maplibre-drop-animation')) return;
+  const st = document.createElement('style');
+  st.id = 'maplibre-drop-animation';
+  st.textContent = `
+    @keyframes markerDrop {
+      0%   { transform: translateY(-90px); opacity: 0; }
+      12%  { opacity: 1; }
+      50%  { transform: translateY(0); }
+      64%  { transform: translateY(-16px); }
+      78%  { transform: translateY(0); }
+      88%  { transform: translateY(-6px); }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .marker-drop-in { animation: markerDrop 0.85s cubic-bezier(0.33, 0, 0.67, 1) both; transform-origin: 50% 100%; }
+  `;
+  document.head.appendChild(st);
+};
 // Custom marker elements with entrance animations
 const createMarkerElement = (type: MapMarker['type'], label?: string): HTMLElement => {
+  ensureDropStyle();
   const el = document.createElement('div');
   el.className = 'maplibre-marker';
   
@@ -167,7 +188,7 @@ const createMarkerElement = (type: MapMarker['type'], label?: string): HTMLEleme
   switch (type) {
     case 'pickup':
       el.innerHTML = `
-        <div class="marker-animate-in" style="
+        <div class="marker-drop-in" style="
           width: 32px;
           height: 32px;
           background: #5B2EFF;
@@ -186,7 +207,7 @@ const createMarkerElement = (type: MapMarker['type'], label?: string): HTMLEleme
       
     case 'dropoff':
       el.innerHTML = `
-        <div class="marker-animate-in" style="
+        <div class="marker-drop-in" style="
           width: 36px;
           height: 44px;
           position: relative;
@@ -218,7 +239,7 @@ const createMarkerElement = (type: MapMarker['type'], label?: string): HTMLEleme
       
     case 'stop':
       el.innerHTML = `
-        <div class="marker-animate-in" style="
+        <div class="marker-drop-in" style="
           width: 24px;
           height: 24px;
           background: #5B2EFF;
@@ -274,7 +295,7 @@ const createMarkerElement = (type: MapMarker['type'], label?: string): HTMLEleme
 
     case 'store':
       el.innerHTML = `
-        <div class="marker-animate-in" style="
+        <div class="marker-drop-in" style="
           width: 32px;
           height: 32px;
           background: #F59E0B;
@@ -300,6 +321,7 @@ const createMarkerElement = (type: MapMarker['type'], label?: string): HTMLEleme
 // Create ETA bubble element — a round green badge anchored at the START of the
 // (trimmed) polyline, mirroring the reference design.
 const createEtaBubble = (eta: number): HTMLElement => {
+  ensureDropStyle();
   const el = document.createElement('div');
   // NOTE: do NOT set position:relative here. MapLibre relies on its own
   // .maplibregl-marker { position:absolute } rule so the element shrinks to its
@@ -308,7 +330,7 @@ const createEtaBubble = (eta: number): HTMLElement => {
   // pushes the bubble to the left edge of the map.
   el.style.width = 'fit-content';
   el.innerHTML = `
-    <div class="marker-animate-in" style="
+    <div class="marker-drop-in" style="
       width: 56px;
       height: 56px;
       background: #5B2EFF;
@@ -330,9 +352,10 @@ const createEtaBubble = (eta: number): HTMLElement => {
 
 // Create arrival card element — a small white pill anchored at the END of the polyline.
 const createArrivalCard = (arrivalTime: string): HTMLElement => {
+  ensureDropStyle();
   const el = document.createElement('div');
   el.innerHTML = `
-    <div class="marker-animate-in" style="
+    <div class="marker-drop-in" style="
       background: #5B2EFF;
       padding: 6px 14px;
       border-radius: 9999px;

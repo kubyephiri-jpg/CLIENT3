@@ -13,10 +13,15 @@ export const fetchStores = async (): Promise<Store[]> => {
     const lat = Number(data?.location?.lat ?? data?.location?.latitude);
     const lng = Number(data?.location?.lng ?? data?.location?.longitude);
     const location = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) ? { lat, lng } : undefined;
-    return { id: doc.id, ...data, location };
+    const t = data?.approvedAt ?? data?.createdAt;
+    const joinedAtMs = typeof t === 'number' ? t : t?.toMillis ? t.toMillis() : undefined;
+    return { id: doc.id, ...data, location, joinedAtMs };
   }) as Store[];
-  
-  return stores;
+
+  // Stores waiting for approval or rejected by Aletwende never show to clients.
+  // Older stores with no verificationStatus count as approved.
+  return stores.filter((s: any) => !s.verificationStatus || s.verificationStatus === 'approved');
+
 };
 
 // Fetch stores filtered by category

@@ -2,9 +2,12 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft } from 'lucide-react';
+import { useAppContent } from '../hooks/useAppContent';
+import { MediaSlot } from '../components/MediaSlot';
 
 export const AletwendeSend: React.FC = () => {
   const navigate = useNavigate();
+  const content = useAppContent('clientAletwende');
 
   const categories = [
     {
@@ -137,9 +140,9 @@ export const AletwendeSend: React.FC = () => {
           transition={{ delay: 0.1, type: 'spring', damping: 20, stiffness: 300 }}
         >
           <h2 className="text-3xl font-bold text-gray-900 dark:text-white leading-tight">
-            Lets burn some energy with Aletwende🔥💪
+            {content.heading}
           </h2>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">Choose a category to get started</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-2">{content.sub}</p>
         </motion.div>
 
         {/* Categories Grid */}
@@ -159,7 +162,13 @@ export const AletwendeSend: React.FC = () => {
               whileHover={{ y: -4 }}
               transition={{ delay: index * 0.05, type: 'spring', damping: 12, stiffness: 100 }}
             >
-              <div className="text-5xl mb-3">{category.icon}</div>
+              <div className="mb-3 flex justify-center">
+                <MediaSlot
+                  media={content.cards[category.id]}
+                  className="w-full h-24 rounded-2xl"
+                  fallback={<div className="text-5xl">{category.icon}</div>}
+                />
+              </div>
               <h3 className="font-bold text-lg text-gray-900 dark:text-white">
                 {category.label}
               </h3>

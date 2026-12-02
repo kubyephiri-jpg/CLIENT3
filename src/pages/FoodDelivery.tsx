@@ -4,6 +4,10 @@ import { motion, PanInfo, AnimatePresence, useMotionValue, useSpring, useTransfo
 import { X, Plus, Calendar, User, Briefcase, ChevronDown, RefreshCw, Users } from 'lucide-react';
 import { useGlobalCart } from '../contexts/GlobalCartContext';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { useOffers } from '../hooks/useOffers';
+import { authedPost } from '../services/backendApi';
+import { RequestForSheet, RequestFor } from '../components/RequestForSheet';
+import { isElsewhere } from '../utils/farFromMe';
 import { apiPost } from '../config/api';
 import { MapLibreMap, MapMarker } from '../components/MapLibreMap';
 import { LocationPickerOverlay, LocationEditMode, LocationCoordinate } from '../components/LocationPickerOverlay';
@@ -19,9 +23,6 @@ import {
 
 type FilterTab = 'standard' | 'faster' | 'cheaper';
 
-const PROMO_TEXT = '30% promo applied';
-const PROMO_ACTIVE = true;
-const PROMO_DISCOUNT = 30;
 
 const PANEL_MIN_HEIGHT = 36;
 const PANEL_MAX_HEIGHT = 85;
@@ -306,9 +307,20 @@ export function FoodDelivery() {
 
   const sortedOptions = getSortedOptions();
 
+  const { offers, refresh: refreshOffers } = useOffers();
+  const [activating, setActivating] = useState(false);
+  const promoOn = offers.foodPromo.activated && !offers.foodPromo.exhausted;
+  const promoPercent = promoOn ? offers.foodPromo.percent : 0;
+  const activatePromo = async () => {
+    if (activating) return;
+    setActivating(true);
+    try { await authedPost('/client/activate-food-promo', {}); await refreshOffers(); } catch { /* try again */ }
+    setActivating(false);
+  };
+
   // Calculate discounted price
   const getDiscountedPrice = (price: number): number => {
-    return Math.round(price * (1 - PROMO_DISCOUNT / 100));
+    return Math.round(price * (1 - promoPercent / 100));
   };
 
   // Get delivery fee (discounted price from selected option)
@@ -376,8 +388,14 @@ export function FoodDelivery() {
     navigate(-1);
   };
 
-  const handleSelectMode = () => {
+  const [requestForOpen, setRequestForOpen] = useState(false);
+
+  const handleSelectMode = (requestFor?: RequestFor) => {
     if (!routeData || !selectedOption?.enabled) {
+      return;
+    }
+    if (!requestFor && isElsewhere(routeData?.deliveryCoords, { lat: latitude, lng: longitude })) {
+      setRequestForOpen(true);
       return;
     }
 
@@ -398,6 +416,7 @@ export function FoodDelivery() {
       : undefined;
 navigate('/confirm-order', {
     state: {
+        requestFor: requestFor ?? { who: 'self' },
         orderType: 'delivery',
         type: category,
         // Pass serviceType explicitly so ConfirmOrder doesn't have to infer it
@@ -442,6 +461,7 @@ navigate('/confirm-order', {
           items: cart,
           subtotal: foodSubtotal,
           deliveryFee: deliveryFee,
+          foodPromoApplied: promoOn,
           totalPrice: total
         }
       }
@@ -513,6 +533,7 @@ navigate('/confirm-order', {
 
   return (
     <div className="fixed inset-0 bg-gray-100 overflow-hidden">
+      <RequestForSheet open={requestForOpen} mode="food" onClose={() => setRequestForOpen(false)} onConfirm={(r) => { setRequestForOpen(false); handleSelectMode(r); }} />
       {/* Real MapLibre Map Background */}
       <div className="absolute inset-0 z-0">
         <MapLibreMap
@@ -609,16 +630,17 @@ navigate('/confirm-order', {
         animate={{ y: locationEditMode ? '100%' : 0, opacity: locationEditMode ? 0 : 1 }}
         transition={{ type: 'spring', stiffness: 180, damping: 26 }}
       >
-        {PROMO_ACTIVE && (
+        {!offers.foodPromo.exhausted && (
           <motion.div
-            className="bg-[#5B2EFF] text-white w-full px-4 py-3 flex items-center justify-center gap-2 rounded-t-3xl flex-shrink-0"
+            onClick={promoOn ? undefined : activatePromo}
+            className="bg-[#5B2EFF] text-white w-full px-4 py-3 flex items-center justify-center gap-2 rounded-t-3xl flex-shrink-0 cursor-pointer"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
           >
-            <span className="text-white">✓</span>
-            <span className="font-medium text-sm">{PROMO_TEXT}</span>
-            <ChevronDown size={16} />
+            <span className="text-white">{promoOn ? '✓' : '%'}</span>
+            <span className="font-medium text-sm">{promoOn ? `${offers.foodPromo.percent}% promo applied` : activating ? 'Activating…' : `Tap to activate ${offers.foodPromo.percent}% off delivery`}</span>
+            {promoOn && <ChevronDown size={16} />}
           </motion.div>
         )}
 
@@ -881,7 +903,7 @@ navigate('/confirm-order', {
           </div>
 
           <motion.button
-            onClick={handleSelectMode}
+            onClick={() => handleSelectMode()}
             disabled={!selectedOption?.enabled || isLoading}
             className={`w-full py-3 rounded-2xl font-bold text-base transition-colors shadow-lg ${
               !selectedOption?.enabled || isLoading

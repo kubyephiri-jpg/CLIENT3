@@ -28,6 +28,7 @@ import { auth } from '../config/firebase';
 import { BottomNavigation } from '../components/BottomNavigation';
 import { ScrollableSection } from '../components/ScrollableSection';
 import { useUserProfile } from '../hooks/useUserProfile';
+import { authedPost } from '../services/backendApi';
 import { useTheme } from '../contexts/ThemeContext';
 import { SavedPlace, SavedPlaces } from '../types';
 import { getCallPermissionStatus, isNative, openCallSettings } from '../native/calls';
@@ -36,6 +37,14 @@ export const Account: React.FC = () => {
   const navigate = useNavigate();
   const userId = auth.currentUser?.uid;
   const { profile, uploadProfilePicture, updateProfile } = useUserProfile(userId);
+  const suggestionCount = [profile?.name, profile?.phone, profile?.email, profile?.profilePicture]
+    .filter((v) => !String(v || '').trim()).length;
+  useEffect(() => {
+    if (!userId) return;
+    const k = `profileCheck:${userId}`;
+    try { if (Date.now() - Number(localStorage.getItem(k) || 0) < 86400000) return; localStorage.setItem(k, String(Date.now())); } catch {}
+    authedPost('/client/profile-check', {}).catch(() => {});
+  }, [userId]);
   const [uploading, setUploading] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const { isDark, toggleTheme } = useTheme();
@@ -211,8 +220,10 @@ export const Account: React.FC = () => {
       </motion.div>
 
       {/* Update Account Banner */}
+      {suggestionCount > 0 && (
       <motion.div 
-        className="mx-4 mb-6 bg-[#f3f0ff] dark:bg-[#241a4d] rounded-2xl p-4"
+        onClick={() => navigate('/personal-info')}
+        className="mx-4 mb-6 bg-[#f3f0ff] dark:bg-[#241a4d] rounded-2xl p-4 cursor-pointer"
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ delay: 0.3 }}
@@ -224,10 +235,11 @@ export const Account: React.FC = () => {
           <div className="flex-1">
             <h3 className="font-semibold text-gray-900 dark:text-white">Let's update your account</h3>
             <p className="text-sm text-gray-600 dark:text-gray-300">Improve your app experience</p>
-            <p className="text-sm text-[#5B2EFF] font-medium mt-1">4 new suggestions</p>
+            <p className="text-sm text-[#5B2EFF] font-medium mt-1">{suggestionCount} new suggestion{suggestionCount === 1 ? '' : 's'}</p>
           </div>
         </div>
       </motion.div>
+      )}
 
       {/* Account Sections */}
       <ScrollableSection maxHeight="max-h-96">

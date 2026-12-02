@@ -41,6 +41,7 @@ export interface Store {
   logo: string;
   rating: number;
   reviewCount?: number;
+  joinedAtMs?: number; // approvedAt/createdAt, used for the "new store" pop-up
   address: string; // The actual store address from Firestore (e.g., "31 Turf Club St")
   location?: { lat: number; lng: number }; // Store GPS coordinates
   category: StoreCategory;

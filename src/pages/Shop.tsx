@@ -6,6 +6,7 @@ import { Store, StoreCategory, brandKeyOf } from '../data/storesData';
 import { fetchStoresByCategory, isStoreOpen } from '../services/storeService';
 import { haversineDistanceKm, estimateTravelTimeMinutes } from '../utils/geoUtils';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { ViewItemsPill } from '../components/ViewItemsPill';
 
 // Store enriched with live distance + travel-time relative to the user's location
 interface StoreWithDistance extends Store {
@@ -55,6 +56,12 @@ export const Shop: React.FC = () => {
   const [failedStoreLogos, setFailedStoreLogos] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(true);
   const [branchSheet, setBranchSheet] = useState<{ brand: string; branches: StoreWithDistance[] } | null>(null);
+  const [rotationTick, setRotationTick] = useState(0);
+  const [newStore, setNewStore] = useState<Store | null>(null);
+  useEffect(() => {
+    const id = setInterval(() => setRotationTick(t => t + 1), 20000);
+    return () => clearInterval(id);
+  }, []);
   const { latitude, longitude } = useGeolocation();
   const userLocation = latitude != null && longitude != null
     ? { lat: latitude, lng: longitude }
@@ -70,6 +77,14 @@ export const Shop: React.FC = () => {
       try {
         const fetchedStores = await fetchStoresByCategory(category);
         setStores(fetchedStores);
+        // Pop up one store that joined in the last 14 days and hasn't been shown yet
+        try {
+          const seen: string[] = JSON.parse(localStorage.getItem('seenNewStores') || '[]');
+          const fresh = fetchedStores
+            .filter(s => s.joinedAtMs && Date.now() - s.joinedAtMs < 14 * 86400000 && !seen.includes(s.id))
+            .sort((a, b) => (b.joinedAtMs || 0) - (a.joinedAtMs || 0))[0];
+          if (fresh) setNewStore(fresh);
+        } catch { /* ignore */ }
       } catch (error) {
         console.error('Error fetching stores:', error);
       } finally {
@@ -146,22 +161,30 @@ export const Shop: React.FC = () => {
       return { ...store, computedDistanceKm: null, computedTravelMinutes: null };
     });
 
-    const sorted = enriched.sort((a, b) => {
-      if (a.computedDistanceKm === null) return 1;
-      if (b.computedDistanceKm === null) return -1;
-      return a.computedDistanceKm - b.computedDistanceKm;
-    });
-    if (!userLocation) return sorted;
+    // Best rating first, then A–Z. Stores tied for the top spot take turns (see rotation tick).
+    const byRating = (a: StoreWithDistance, b: StoreWithDistance) =>
+      (Number(b.rating) || 0) - (Number(a.rating) || 0) || a.storeName.localeCompare(b.storeName);
+    const rotateTop = (list: StoreWithDistance[]) => {
+      if (list.length < 2) return list;
+      const top = Number(list[0].rating) || 0;
+      const n = list.filter(s => (Number(s.rating) || 0) === top).length;
+      if (n < 2) return list;
+      const k = rotationTick % n;
+      return [...list.slice(k, n), ...list.slice(0, k), ...list.slice(n)];
+    };
+    const sorted = enriched.sort(byRating);
+    if (!userLocation) return rotateTop(sorted);
     const grouped = new Map<string, StoreWithDistance[]>();
     sorted.forEach(store => {
       const key = brandKeyOf(store.storeName);
       grouped.set(key, [...(grouped.get(key) || []), store]);
     });
-    return Array.from(grouped.values()).map(branches => {
+    const merged = Array.from(grouped.values()).map(branches => {
       const open = branches.find(branch => isStoreOpen(branch.openingHours).isOpen);
       return { ...(open || branches[0]), branchCount: branches.length, branches } as StoreWithDistance & { branchCount: number; branches: StoreWithDistance[] };
     });
-  }, [searchQuery, stores, userLocation]);
+    return rotateTop(merged.sort(byRating));
+  }, [searchQuery, stores, userLocation, rotationTick]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -232,8 +255,30 @@ export const Shop: React.FC = () => {
     );
   }
 
+  const closeNewStore = () => {
+    if (newStore) {
+      try {
+        const seen: string[] = JSON.parse(localStorage.getItem('seenNewStores') || '[]');
+        localStorage.setItem('seenNewStores', JSON.stringify([...seen, newStore.id]));
+      } catch { /* ignore */ }
+    }
+    setNewStore(null);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900">
+      {category === 'food' && <ViewItemsPill />}
+      {newStore && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-8" onClick={closeNewStore}>
+          <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-sm text-center" onClick={(e) => e.stopPropagation()}>
+            <p className="text-xs font-bold tracking-wide text-[#5B2EFF] mb-3">NEW ON ALETWENDE</p>
+            {newStore.logo ? <img src={newStore.logo} alt="" className="w-24 h-24 rounded-full object-cover mx-auto mb-3" /> : <div className="w-24 h-24 rounded-full bg-gray-200 mx-auto mb-3" />}
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{newStore.storeName}</h3>
+            <p className="text-sm text-gray-500 mt-1">{newStore.address}</p>
+            <button onClick={closeNewStore} className="mt-5 w-full py-3 rounded-2xl bg-[#5B2EFF] text-white font-semibold">Great, let me look</button>
+          </motion.div>
+        </div>
+      )}
       {/* Header */}
       <motion.div
         className="sticky top-0 z-20 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 py-4"

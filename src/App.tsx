@@ -9,6 +9,7 @@ import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { YourRoute } from './pages/YourRoute';
 import { Rides } from './pages/Rides';
+import { RidesInfo } from './pages/RidesInfo';
 import { Account } from './pages/Account';
 import { PersonalInfo } from './pages/PersonalInfo';
 import { LoginSecurity } from './pages/LoginSecurity';
@@ -45,6 +46,7 @@ import { MicPermissionPrompt } from './components/MicPermissionPrompt';
 import { ActiveOrderProvider, ACTIVE_ORDER_POLICY, buildTrackingState, useActiveOrder } from './hooks/useActiveOrder';
 import { ActiveOrderGate } from './components/ActiveOrderGate';
 import { PendingRatingHost } from './components/PendingRatingHost';
+import { CartAutoClear } from './components/CartAutoClear';
 import { CartOtherStoreNotice } from './components/CartOtherStoreNotice';
 
 interface AppState {
@@ -165,6 +167,7 @@ function AppContent({ userId }: { userId: string }) {
           <div className="app">
             <ActiveOrderGate isRatingModalOpen={isPendingRatingOpen} />
             <PendingRatingHost onOpenChange={setIsPendingRatingOpen} />
+            <CartAutoClear />
             <CartOtherStoreNotice />
             {pushToast && (
               <div className="fixed top-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-xl bg-gray-900 px-4 py-3 text-white shadow-lg" role="status">
@@ -197,6 +200,10 @@ function AppContent({ userId }: { userId: string }) {
               <Route
                 path="/rides"
                 element={<PageTransition><Rides /></PageTransition>}
+              />
+              <Route
+                path="/rides-info"
+                element={<PageTransition><RidesInfo /></PageTransition>}
               />
               <Route
                 path="/account"

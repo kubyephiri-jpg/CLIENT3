@@ -248,8 +248,10 @@ export const OrderFoodies: React.FC = () => {
             <ShoppingCart className="w-6 h-6 text-gray-800 dark:text-gray-200" />
             {cartCount > 0 && (
               <motion.span
-                initial={{ scale: 0 }}
+                key={cartCount}
+                initial={{ scale: 1.9 }}
                 animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 12 }}
                 className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center"
               >
                 {cartCount}
