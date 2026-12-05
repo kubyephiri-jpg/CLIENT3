@@ -742,6 +742,8 @@ export const DriverComing: React.FC<DriverComingProps> = ({
                 </>
               ) : (
                 <>
+                  {/* Route + payment scroll inside a small box so the Cancel button always stays visible */}
+                  <div className="space-y-5 max-h-[26vh] overflow-y-auto overscroll-contain pr-1">
                   {/* Ride Details */}
                   <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
                     <h3 className="font-semibold text-gray-900 dark:text-white mb-3">My route</h3>
@@ -794,12 +796,13 @@ export const DriverComing: React.FC<DriverComingProps> = ({
                       </div>
                     </div>
                   </motion.div>
+                  </div>
                 </>
               )}
               {canCancelTrip && (
                 <button
                   onClick={handleCancelClick}
-                  className="w-full mt-2 mb-6 py-4 rounded-2xl border-2 border-red-200 text-red-600 font-semibold bg-red-50 dark:bg-transparent dark:border-red-900"
+                  className="w-full -mt-1 mb-2 py-3 rounded-2xl border-2 border-red-200 text-red-600 font-semibold bg-red-50 dark:bg-transparent dark:border-red-900"
                 >
                   Cancel trip
                 </button>

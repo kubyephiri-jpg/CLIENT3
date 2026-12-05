@@ -6,7 +6,6 @@ import { Store, StoreCategory, brandKeyOf } from '../data/storesData';
 import { fetchStoresByCategory, isStoreOpen } from '../services/storeService';
 import { haversineDistanceKm, estimateTravelTimeMinutes } from '../utils/geoUtils';
 import { useGeolocation } from '../hooks/useGeolocation';
-import { ViewItemsPill } from '../components/ViewItemsPill';
 
 // Store enriched with live distance + travel-time relative to the user's location
 interface StoreWithDistance extends Store {
@@ -267,7 +266,6 @@ export const Shop: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900">
-      {category === 'food' && <ViewItemsPill />}
       {newStore && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-8" onClick={closeNewStore}>
           <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white dark:bg-gray-900 rounded-3xl p-6 w-full max-w-sm text-center" onClick={(e) => e.stopPropagation()}>

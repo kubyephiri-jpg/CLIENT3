@@ -205,6 +205,23 @@ export const LiveTrackingPage: React.FC = () => {
   const callAvailableForStatus = ['picked_up', 'delivered'].includes(orderData.status || '');
   const canCallDriver = callAvailableForStatus && hasDriverId && callState === 'idle';
 
+  // items.mp3: plays once when the driver with your items is close to you (picked up, within ~120 m)
+  useEffect(() => {
+    if (!orderId || !driverLocation || orderData.status !== 'picked_up') return;
+    const key = `itemsTone:${orderId}`;
+    try { if (sessionStorage.getItem(key)) return; } catch { /* ignore */ }
+    const dest: any = (orderData as any).destinationLocation;
+    const lat = Number(dest?.lat ?? dest?.latitude); const lng = Number(dest?.lng ?? dest?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const R = 6371000, rad = Math.PI / 180;
+    const dLat = (lat - driverLocation.lat) * rad, dLng = (lng - driverLocation.lng) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(driverLocation.lat * rad) * Math.cos(lat * rad) * Math.sin(dLng / 2) ** 2;
+    if (2 * R * Math.asin(Math.sqrt(a)) <= 120) {
+      try { sessionStorage.setItem(key, '1'); } catch { /* ignore */ }
+      soundManager.play('items');
+    }
+  }, [driverLocation, orderData, orderId]);
+
   // Run once on mount to seed the polyline/ETA from initialOrderData so the
   // route draws immediately, before the first Firestore snapshot fires.
   useEffect(() => {

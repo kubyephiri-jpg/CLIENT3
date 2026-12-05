@@ -5,22 +5,18 @@ import { X } from 'lucide-react';
 interface PromoDetailsPanelProps {
   isOpen: boolean;
   onClose: () => void;
-  promo: {
-    discount: number;
-    ridesLeft: number;
-    maxPerRide: number;
-    expiryDate: string;
-    paymentMethods: string;
-    rideCategories?: string;
-    rideAreas?: string;
-  };
+  kind: 'ride' | 'food';
+  promo: { percent: number; left: number; total: number; maxK: number; expiresAt: number | null };
 }
 
 export const PromoDetailsPanel: React.FC<PromoDetailsPanelProps> = ({
   isOpen,
   onClose,
+  kind,
   promo
 }) => {
+  const noun = kind === 'food' ? 'orders' : 'rides';
+  const expiry = promo.expiresAt ? new Date(promo.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
   return (
     <AnimatePresence>
       {isOpen && (
@@ -61,8 +57,8 @@ export const PromoDetailsPanel: React.FC<PromoDetailsPanelProps> = ({
             {/* Promo Image/Header */}
             <div className="h-48 bg-gradient-to-br from-[#5B2EFF] to-[#4a25cc] flex items-center justify-center">
               <div className="text-center">
-                <div className="text-6xl font-bold text-white mb-2">{promo.discount}%</div>
-                <div className="text-white text-lg font-medium">off {promo.ridesLeft} rides</div>
+                <div className="text-6xl font-bold text-white mb-2">{promo.percent}%</div>
+                <div className="text-white text-lg font-medium">off {promo.left} {promo.left === 1 ? noun.slice(0, -1) : noun}</div>
               </div>
             </div>
 
@@ -73,50 +69,34 @@ export const PromoDetailsPanel: React.FC<PromoDetailsPanelProps> = ({
                 <div className="w-6 h-6 bg-[#5B2EFF] rounded-full flex items-center justify-center flex-shrink-0">
                   <span className="text-white text-sm font-bold">✓</span>
                 </div>
-                <span className="text-[#5B2EFF] font-medium">Applied to your ride</span>
+                <span className="text-[#5B2EFF] font-medium">{kind === 'food' ? 'Applied to your delivery fee' : 'Applied to your ride'}</span>
               </div>
 
               {/* Details Grid */}
               <div className="space-y-4">
-                {/* Maximum promo per ride */}
+                {/* {kind === 'food' ? 'Maximum promo per order' : 'Maximum promo per ride'} */}
                 <div className="pb-4 border-b border-gray-200 dark:border-gray-800">
-                  <p className="text-gray-600 dark:text-gray-300 text-sm font-medium mb-1">Maximum promo per ride</p>
-                  <p className="text-gray-900 dark:text-white text-lg font-bold">K {promo.maxPerRide}</p>
+                  <p className="text-gray-600 dark:text-gray-300 text-sm font-medium mb-1">{kind === 'food' ? 'Maximum promo per order' : 'Maximum promo per ride'}</p>
+                  <p className="text-gray-900 dark:text-white text-lg font-bold">K {promo.maxK}</p>
                 </div>
 
                 {/* Expiry Date */}
                 <div className="pb-4 border-b border-gray-200 dark:border-gray-800">
                   <p className="text-gray-600 dark:text-gray-300 text-sm font-medium mb-1">Expiry date</p>
-                  <p className="text-gray-900 dark:text-white text-lg font-bold">{promo.expiryDate}</p>
+                  <p className="text-gray-900 dark:text-white text-lg font-bold">{expiry}</p>
                 </div>
 
                 {/* Rides Left */}
                 <div className="pb-4 border-b border-gray-200 dark:border-gray-800">
-                  <p className="text-gray-600 dark:text-gray-300 text-sm font-medium mb-1">Rides left</p>
-                  <p className="text-gray-900 dark:text-white text-lg font-bold">{promo.ridesLeft}/{promo.ridesLeft}</p>
+                  <p className="text-gray-600 dark:text-gray-300 text-sm font-medium mb-1">{kind === 'food' ? 'Orders left' : 'Rides left'}</p>
+                  <p className="text-gray-900 dark:text-white text-lg font-bold">{promo.left}/{promo.total}</p>
                 </div>
 
                 {/* Payment Methods */}
-                <div className="pb-4 border-b border-gray-200 dark:border-gray-800">
+                <div className="pb-4">
                   <p className="text-gray-600 dark:text-gray-300 text-sm font-medium mb-2">Payment methods</p>
-                  <p className="text-gray-900 dark:text-white">{promo.paymentMethods}</p>
+                  <p className="text-gray-900 dark:text-white">Cash</p>
                 </div>
-
-                {/* Ride Categories */}
-                {promo.rideCategories && (
-                  <div className="pb-4 border-b border-gray-200 dark:border-gray-800">
-                    <p className="text-gray-600 dark:text-gray-300 text-sm font-medium mb-2">Ride categories</p>
-                    <p className="text-gray-900 dark:text-white">{promo.rideCategories}</p>
-                  </div>
-                )}
-
-                {/* Ride Areas */}
-                {promo.rideAreas && (
-                  <div className="pb-4">
-                    <p className="text-gray-600 dark:text-gray-300 text-sm font-medium mb-2">Ride areas</p>
-                    <p className="text-gray-900 dark:text-white">{promo.rideAreas}</p>
-                  </div>
-                )}
               </div>
 
               {/* Got it Button */}

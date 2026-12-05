@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { authedPost } from '../services/backendApi';
 
+export interface Promo { active: boolean; percent: number; left: number; total: number; maxK: number; expiresAt: number | null; nextAt: number | null; }
+const NO_PROMO: Promo = { active: false, percent: 0, left: 0, total: 0, maxK: 0, expiresAt: null, nextAt: null };
 export interface Offers {
-  foodPromo: { percent: number; activated: boolean; exhausted: boolean; ordersLeft: number | null };
+  ridePromo: Promo;
+  foodPromo: Promo;
   freeRide: { active: boolean; progress: number; needed: number; maxKm: number; valueK: number };
   surge: { active: boolean; multiplier: number; reason: string };
 }
 export const NO_OFFERS: Offers = {
-  foodPromo: { percent: 30, activated: false, exhausted: false, ordersLeft: null },
+  ridePromo: NO_PROMO,
+  foodPromo: NO_PROMO,
   freeRide: { active: false, progress: 0, needed: 25, maxKm: 3, valueK: 15 },
   surge: { active: false, multiplier: 1, reason: '' },
 };
@@ -19,10 +23,17 @@ export function useOffers() {
   const refresh = useCallback(async () => {
     try {
       const r: any = await authedPost('/client/offers', {});
-      if (r && r.ok) setOffers({ foodPromo: r.foodPromo, freeRide: r.freeRide, surge: r.surge });
+      if (r && r.ok) setOffers({ ridePromo: r.ridePromo || NO_PROMO, foodPromo: r.foodPromo || NO_PROMO, freeRide: r.freeRide, surge: r.surge });
     } catch { /* keep defaults */ }
     setLoaded(true);
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
   return { offers, loaded, refresh };
+}
+
+/** Money off after the promo: percent of the price, never more than the per-ride cap (K). */
+export function applyPromo(price: number, promo: Promo): number {
+  if (!promo.active || promo.percent <= 0) return price;
+  const off = Math.min(price * promo.percent / 100, promo.maxK > 0 ? promo.maxK : Infinity);
+  return Math.max(0, Math.round(price - off));
 }

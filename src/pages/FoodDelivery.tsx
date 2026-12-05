@@ -4,8 +4,9 @@ import { motion, PanInfo, AnimatePresence, useMotionValue, useSpring, useTransfo
 import { X, Plus, Calendar, User, Briefcase, ChevronDown, RefreshCw, Users } from 'lucide-react';
 import { useGlobalCart } from '../contexts/GlobalCartContext';
 import { useGeolocation } from '../hooks/useGeolocation';
-import { useOffers } from '../hooks/useOffers';
+import { useOffers, applyPromo } from '../hooks/useOffers';
 import { authedPost } from '../services/backendApi';
+import { PromoDetailsPanel } from '../components/PromoDetailsPanel';
 import { RequestForSheet, RequestFor } from '../components/RequestForSheet';
 import { isElsewhere } from '../utils/farFromMe';
 import { apiPost } from '../config/api';
@@ -78,7 +79,7 @@ export function FoodDelivery() {
   const [error, setError] = useState('');
   const [selectedOption, setSelectedOption] = useState<BackendRideOption | null>(null);
   const [routePolyline, setRoutePolyline] = useState<string | null>(null);
-  const nearbyDrivers = useNearbyDrivers(latitude, longitude, 'delivery');
+  const nearbyDrivers = useNearbyDrivers(latitude, longitude, (routeData?.category || cart[0]?.category) === 'hardware' ? 'hardware' : 'food');
 
   const [selectedFilter, setSelectedFilter] = useState<FilterTab>('standard');
   const [profileToggle, setProfileToggle] = useState<'personal' | 'business'>('personal');
@@ -307,20 +308,13 @@ export function FoodDelivery() {
 
   const sortedOptions = getSortedOptions();
 
-  const { offers, refresh: refreshOffers } = useOffers();
-  const [activating, setActivating] = useState(false);
-  const promoOn = offers.foodPromo.activated && !offers.foodPromo.exhausted;
-  const promoPercent = promoOn ? offers.foodPromo.percent : 0;
-  const activatePromo = async () => {
-    if (activating) return;
-    setActivating(true);
-    try { await authedPost('/client/activate-food-promo', {}); await refreshOffers(); } catch { /* try again */ }
-    setActivating(false);
-  };
+  const { offers } = useOffers();
+  const [showPromoDetails, setShowPromoDetails] = useState(false);
+  const promoOn = offers.foodPromo.active;
 
   // Calculate discounted price
   const getDiscountedPrice = (price: number): number => {
-    return Math.round(price * (1 - promoPercent / 100));
+    return applyPromo(price, offers.foodPromo);
   };
 
   // Get delivery fee (discounted price from selected option)
@@ -533,6 +527,7 @@ navigate('/confirm-order', {
 
   return (
     <div className="fixed inset-0 bg-gray-100 overflow-hidden">
+      <PromoDetailsPanel isOpen={showPromoDetails} onClose={() => setShowPromoDetails(false)} kind="food" promo={offers.foodPromo} />
       <RequestForSheet open={requestForOpen} mode="food" onClose={() => setRequestForOpen(false)} onConfirm={(r) => { setRequestForOpen(false); handleSelectMode(r); }} />
       {/* Real MapLibre Map Background */}
       <div className="absolute inset-0 z-0">
@@ -630,17 +625,18 @@ navigate('/confirm-order', {
         animate={{ y: locationEditMode ? '100%' : 0, opacity: locationEditMode ? 0 : 1 }}
         transition={{ type: 'spring', stiffness: 180, damping: 26 }}
       >
-        {!offers.foodPromo.exhausted && (
+        {promoOn && (
           <motion.div
-            onClick={promoOn ? undefined : activatePromo}
+            onClick={() => setShowPromoDetails(true)}
             className="bg-[#5B2EFF] text-white w-full px-4 py-3 flex items-center justify-center gap-2 rounded-t-3xl flex-shrink-0 cursor-pointer"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.1 }}
+            whileTap={{ scale: 0.98 }}
           >
-            <span className="text-white">{promoOn ? '✓' : '%'}</span>
-            <span className="font-medium text-sm">{promoOn ? `${offers.foodPromo.percent}% promo applied` : activating ? 'Activating…' : `Tap to activate ${offers.foodPromo.percent}% off delivery`}</span>
-            {promoOn && <ChevronDown size={16} />}
+            <span className="text-white">✓</span>
+            <span className="font-medium text-sm">{offers.foodPromo.percent}% promo applied</span>
+            <ChevronDown size={16} />
           </motion.div>
         )}
 

@@ -30,7 +30,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSearchSelect }) => {
   const { latitude, longitude, loading: locationLoading, error: locationError } = useGeolocation();
   const [recentAddresses, setRecentAddresses] = useState<GeoapifyAddress[]>([]);
   const [isLoadingRecentAddress, setIsLoadingRecentAddress] = useState(false);
-  const nearbyDrivers = useNearbyDrivers(latitude, longitude);
+  const nearbyDrivers = useNearbyDrivers(latitude, longitude, 'ride');
   const content = useAppContent('clientDashboard');
   const notifs = useClientNotifications(auth.currentUser?.uid);
   // Banner shows every time the dashboard loads; X hides it until the next load.

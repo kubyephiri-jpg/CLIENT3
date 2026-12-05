@@ -378,7 +378,8 @@ export const ConfirmOrder: React.FC<ConfirmOrderProps> = ({
 
     // Create the order in the unified orders collection
     const orderId = await createOrder(orderInput);
-    if (orderData?.foodPromoApplied) { import('../services/backendApi').then(m => m.authedPost('/client/food-promo-used', {})).catch(() => {}); }
+    if (orderData?.foodPromoApplied) { import('../services/backendApi').then(m => m.authedPost('/client/promo-used', { kind: 'food', orderId })).catch(() => {}); }
+    if (rideData?.ridePromoApplied) { import('../services/backendApi').then(m => m.authedPost('/client/promo-used', { kind: 'ride', orderId })).catch(() => {}); }
     return orderId;
   };
 

@@ -4,7 +4,7 @@ import { motion, AnimatePresence, PanInfo, useMotionValue, useSpring, useTransfo
 import { X, Plus, Calendar, Users, User, Briefcase, ChevronDown, RefreshCw } from 'lucide-react';
 import { RequestForSheet, RequestFor } from '../components/RequestForSheet';
 import { isElsewhere, metersApart } from '../utils/farFromMe';
-import { useOffers } from '../hooks/useOffers';
+import { useOffers, applyPromo } from '../hooks/useOffers';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { PromoDetailsPanel } from '../components/PromoDetailsPanel';
 import { useActiveOrder } from '../hooks/useActiveOrder';
@@ -107,10 +107,9 @@ export const SelectRide: React.FC<SelectRideProps> = ({
   const [error, setError] = useState('');
   const [selectedRide, setSelectedRide] = useState<BackendRideOption | null>(null);
   const [routePolyline, setRoutePolyline] = useState<string | null>(null);
-  const nearbyDrivers = useNearbyDrivers(effectivePickupCoords?.lat ?? null, effectivePickupCoords?.lng ?? null, serviceType === 'ride' ? 'ride' : 'delivery');
+  const nearbyDrivers = useNearbyDrivers(effectivePickupCoords?.lat ?? null, effectivePickupCoords?.lng ?? null, serviceType === 'ride' ? 'ride' : serviceType === 'towing' ? 'towing' : serviceType === 'truck' ? 'truck' : serviceType === 'delivery' ? 'delivery' : 'package');
 
   // Promo discount (30%)
-  const promoDiscount = 30;
   const { offers } = useOffers();
   const surgeMult = offers.surge.active ? offers.surge.multiplier : 1;
   const rideKm = effectivePickupCoords?.lat && effectivePickupCoords?.lng && effectiveDestinationCoords?.lat && effectiveDestinationCoords?.lng
@@ -269,15 +268,6 @@ export const SelectRide: React.FC<SelectRideProps> = ({
     return unsubscribe;
   }, [springPanelVh]);
 
-  const promo = {
-    discount: promoDiscount,
-    ridesLeft: 5,
-    maxPerRide: 80,
-    expiryDate: 'December 29, 2025',
-    paymentMethods: 'Apple Pay, Bolt balance, Google Pay, Card, Family, Cash',
-    rideCategories: 'XL, Women for Women, Economy, Bolt, Comfort, Lite, Premium, XXL, Send, Business Send (excludes Scheduled Rides)',
-    rideAreas: 'Gauteng'
-  };
 
   const handleDrag = useCallback((_event: unknown, info: PanInfo) => {
     const windowHeight = window.innerHeight;
@@ -402,6 +392,7 @@ export const SelectRide: React.FC<SelectRideProps> = ({
               estimatedPrice: discountedPrice,
               originalPrice: selectedRide.price,
               isFreeRide: useFree,
+              ridePromoApplied: !useFree && serviceType === 'ride' && offers.ridePromo.active,
               surgeMultiplier: surgeMult,
               eta: `${selectedRide.eta} min`,
               vehicleCategory: selectedRide.vehicleCategory,
@@ -437,7 +428,8 @@ export const SelectRide: React.FC<SelectRideProps> = ({
   // Calculate discounted price
   const getDiscountedPrice = (price: number): number => {
     if (useFree) return 0;
-    return Math.round(price * surgeMult * (1 - promoDiscount / 100));
+    const surged = Math.round(price * surgeMult);
+    return serviceType === 'ride' ? applyPromo(surged, offers.ridePromo) : surged;
   };
 
   const hasOptions = rideOptions.length > 0;
@@ -608,7 +600,7 @@ export const SelectRide: React.FC<SelectRideProps> = ({
           whileTap={{ scale: 0.98 }}
         >
           <span className="text-white">✓</span>
-          <span className="font-medium text-sm">{useFree ? 'Free trip applied' : `${promo.discount}% promo applied`}{offers.surge.active ? ` · ${offers.surge.reason} x${surgeMult}` : ''}</span>
+          <span className="font-medium text-sm">{useFree ? 'Free trip applied' : `${offers.ridePromo.percent}% promo applied`}{offers.surge.active ? ` · ${offers.surge.reason} x${surgeMult}` : ''}</span>
           <ChevronDown size={16} />
         </motion.div>
 
@@ -883,7 +875,8 @@ export const SelectRide: React.FC<SelectRideProps> = ({
       <PromoDetailsPanel
         isOpen={showPromoDetails}
         onClose={() => setShowPromoDetails(false)}
-        promo={promo}
+        kind="ride"
+        promo={offers.ridePromo}
       />
     </div>
   );

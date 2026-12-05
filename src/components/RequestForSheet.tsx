@@ -51,7 +51,7 @@ export const RequestForSheet: React.FC<Props> = ({ open, mode, onClose, onConfir
             {who === 'other' && (
               <div className="mt-4">
                 <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{food ? "Receiver's phone number" : "Passenger's phone number"}</label>
-                <input value={phone} onChange={(e) => { setPhone(e.target.value); setErr(''); }} inputMode="tel" placeholder="0971234567"
+                <input value={phone} onChange={(e) => { setPhone(e.target.value.replace(/[^\d+]/g, '').slice(0, e.target.value.trim().startsWith('+') ? 13 : 10)); setErr(''); }} inputMode="tel" maxLength={13} placeholder="0971234567"
                   className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white px-4 py-3 outline-none focus:border-[#5B2EFF]" />
                 {err && <p className="text-sm text-red-500 mt-1">{err}</p>}
               </div>

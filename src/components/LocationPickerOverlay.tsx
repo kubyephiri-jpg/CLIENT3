@@ -20,6 +20,16 @@ export function LocationPickerOverlay({ mode, initialCoordinate, initialAddress,
   const [coordinate, setCoordinate] = useState(initialCoordinate);
   const [isLoading, setIsLoading] = useState(false);
   const onAddressChangeRef = useRef(onAddressChange);
+  // the pin lifts while the map is moving and lands with a bounce when it stops
+  const [lifted, setLifted] = useState(false);
+  const [landKey, setLandKey] = useState(0);
+  const firstMove = useRef(true);
+  useEffect(() => {
+    if (firstMove.current) { firstMove.current = false; return; }
+    setLifted(true);
+    const t = window.setTimeout(() => { setLifted(false); setLandKey((k) => k + 1); }, 220);
+    return () => window.clearTimeout(t);
+  }, [initialCoordinate.lat, initialCoordinate.lng]);
 
   useEffect(() => {
     onAddressChangeRef.current = onAddressChange;
@@ -60,8 +70,15 @@ export function LocationPickerOverlay({ mode, initialCoordinate, initialAddress,
           <p className="truncate text-sm font-medium text-gray-900">Move the map to choose a new {label}</p>
         </div>
       </div>
-      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full animate-in zoom-in-75 fade-in duration-300">
-        <div className="relative flex flex-col items-center">
+      <style>{`@keyframes pickerLand{0%{transform:translateY(-16px)}35%{transform:translateY(0)}55%{transform:translateY(-8px)}75%{transform:translateY(0)}88%{transform:translateY(-3px)}100%{transform:translateY(0)}}`}</style>
+      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full">
+        <div
+          key={landKey}
+          className="relative flex flex-col items-center"
+          style={lifted
+            ? { transform: 'translateY(-16px)', transition: 'transform 0.18s ease-out' }
+            : landKey > 0 ? { animation: 'pickerLand 0.55s ease-out both' } : undefined}
+        >
           <div className="flex size-12 items-center justify-center rounded-full border-4 border-white bg-[#5B2EFF] shadow-lg"><MapPin size={22} className="text-white" fill="currentColor" /></div>
           <div className="h-7 w-1 rounded-full bg-[#5B2EFF] shadow-sm" />
           <div className="size-2 rounded-full bg-[#5B2EFF]" />

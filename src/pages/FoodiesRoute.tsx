@@ -82,6 +82,15 @@ export function FoodiesRoute() {
     return ids;
   }, [stops]);
 
+  // every time this page opens: the badge bulges and a hint pops out, then fades like mist
+  const [bulgeKey] = useState(() => Date.now());
+  const [showHint, setShowHint] = useState(false);
+  useEffect(() => {
+    const on = setTimeout(() => setShowHint(true), 400);
+    const off = setTimeout(() => setShowHint(false), 3400);
+    return () => { clearTimeout(on); clearTimeout(off); };
+  }, []);
+
   const unselectedFoods = useMemo(() => {
     return cart.filter(food => !assignedToStopsIds.includes(food.id));
   }, [cart, assignedToStopsIds]);
@@ -570,13 +579,28 @@ export function FoodiesRoute() {
                   <span className="text-[10px] font-medium text-gray-700 dark:text-gray-300">View your {unselectedFoods.length === 1 ? 'item' : 'items'}</span>
                   {unselectedFoods.length > 0 && (
                     <motion.span
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
+                      key={`bulge-${bulgeKey}`}
+                      initial={{ scale: 2.2 }}
+                      animate={{ scale: [2.2, 1, 1.5, 1] }}
+                      transition={{ duration: 0.7, delay: 0.25 }}
                       className="absolute -top-1 -right-1 bg-red-500 text-white text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center"
                     >
                       {unselectedFoods.length}
                     </motion.span>
                   )}
+                  <AnimatePresence>
+                    {showHint && unselectedFoods.length > 0 && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6, scale: 0.8 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -4, scale: 1.1, filter: 'blur(6px)' }}
+                        transition={{ duration: 0.45 }}
+                        className="absolute top-full mt-2 right-0 z-30 whitespace-nowrap rounded-xl bg-[#5B2EFF] text-white text-[11px] font-medium px-3 py-1.5 shadow-lg pointer-events-none"
+                      >
+                        Tap here to view your {unselectedFoods.length === 1 ? 'item' : 'items'}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </motion.button>
               </div>
             </div>

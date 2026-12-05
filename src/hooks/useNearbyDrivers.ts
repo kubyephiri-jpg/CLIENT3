@@ -9,16 +9,55 @@ import { resolveVehicleIconName } from '../utils/vehicleIconHelper';
 
 const MAX_DISTANCE_KM = 5;
 
-// 'ride'     -> only vehicles that take passengers (direct trips)
-// 'delivery' -> only vehicles that deliver / courier
-// undefined  -> everything. A vehicle that does both shows on either map.
-export type NearbyService = 'ride' | 'delivery';
+// What each map is allowed to show (same rules the backend uses to match a trip):
+//  'ride'     direct trips: cars and buses (economy, comfort, premium, women, aletwende, xl, xxl)
+//  'food'     food / clothes / small shops / Soweto: bicycles, motorbikes and cars - never trucks
+//  'package'  parcels: bicycles, motorbikes and cars
+//  'hardware' hardware and heavy loads: cars and trucks
+//  'delivery' any delivery vehicle
+//  'truck'    truck delivery: trucks only
+//  'towing'   tow vehicles only
+//  undefined  everything
+export type NearbyService = 'ride' | 'food' | 'package' | 'hardware' | 'delivery' | 'truck' | 'towing';
 
-const matchesService = (services: string[] | undefined, wanted?: NearbyService): boolean => {
+export interface DriverVehicleInfo { services: string[]; categories: string[]; towing: boolean; }
+
+const RIDE_CATS = ['economy', 'comfort', 'premium', 'women', 'aletwende', 'xl', 'xxl'];
+const SMALL_DELIVERY = ['delivery_bicycle', 'delivery_motorbike', 'delivery_car'];
+const TRUCK_CATS = ['open_truck', 'closed_truck', 'delivery_truck'];
+const lower = (a: unknown): string[] => (Array.isArray(a) ? a : []).map((x) => String(x).toLowerCase());
+
+export const toVehicleInfo = (vehicle: any): DriverVehicleInfo => {
+  const services = lower(vehicle?.services);
+  const categories = [...lower(vehicle?.vehicleCategory), ...lower(vehicle?.pricingCategory)];
+  const towing = /tow/i.test([services.join(' '), categories.join(' '), vehicle?.cargoType, vehicle?.truckType, vehicle?.type, vehicle?.vehicleType].filter(Boolean).join(' '));
+  return { services, categories, towing };
+};
+
+export const matchesService = (info: DriverVehicleInfo | undefined, wanted?: NearbyService): boolean => {
   if (!wanted) return true;
-  if (!services || services.length === 0) return true; // unknown: do not hide it
-  const s = services.map((x) => String(x).toLowerCase());
-  return wanted === 'ride' ? s.includes('ride') : s.some((x) => x === 'delivery' || x === 'courier' || x === 'delivery_truck');
+  if (!info) return false;
+  const { services, categories, towing } = info;
+  const hasCat = (list: string[]) => categories.some((c) => list.includes(c));
+  const knownCats = categories.length > 0;
+  switch (wanted) {
+    case 'ride':
+      if (towing) return false;
+      return knownCats ? hasCat(RIDE_CATS) : services.includes('ride');
+    case 'food':
+    case 'package':
+      return knownCats ? hasCat(SMALL_DELIVERY) : services.some((x) => x === 'delivery' || x === 'courier');
+    case 'hardware':
+      return knownCats ? hasCat(['delivery_car', ...TRUCK_CATS]) : services.some((x) => x === 'delivery' || x === 'delivery_truck');
+    case 'delivery':
+      return knownCats ? hasCat([...SMALL_DELIVERY, ...TRUCK_CATS]) : services.some((x) => x === 'delivery' || x === 'courier' || x === 'delivery_truck');
+    case 'truck':
+      return knownCats ? hasCat(TRUCK_CATS) : services.includes('delivery_truck');
+    case 'towing':
+      return towing;
+    default:
+      return true;
+  }
 };
 
 export const useNearbyDrivers = (latitude: number | null, longitude: number | null, service?: NearbyService): MapMarker[] => {
@@ -28,7 +67,7 @@ export const useNearbyDrivers = (latitude: number | null, longitude: number | nu
   const [profileColors] = useState(new Map<string, string>());
   // picture name worked out from each driver's registered vehicle (type, colour, cargo, brand...)
   const [profileIcons, setProfileIcons] = useState(new Map<string, string>());
-  const [profileServices, setProfileServices] = useState(new Map<string, string[]>());
+  const [profileServices, setProfileServices] = useState(new Map<string, DriverVehicleInfo>());
 
   useEffect(() => {
     let cancelled = false;
@@ -42,8 +81,8 @@ export const useNearbyDrivers = (latitude: number | null, longitude: number | nu
         const data: any = driverSnapshot.exists() ? driverSnapshot.data() : null;
         if (!data) return null;
         const vehicle = { ...(data.vehicle || {}), brand: data.vehicle?.brand, color: data.vehicle?.color ?? data.color ?? data.vehicleColor };
-        const services: string[] = Array.isArray(data.vehicle?.services) ? data.vehicle.services : [];
-        return [driverId, resolveVehicleIconName(vehicle), services] as const;
+        const info = toVehicleInfo(data.vehicle);
+        return [driverId, resolveVehicleIconName(vehicle), info] as const;
       })).then((results) => {
         if (cancelled) return;
         setProfileIcons((previous) => {
@@ -100,7 +139,7 @@ export const useNearbyDrivers = (latitude: number | null, longitude: number | nu
         const response = await fetch(`${API_BASE}/nearbyDrivers?lat=${roundedLat}&lng=${roundedLng}&radiusKm=${MAX_DISTANCE_KM}`);
         const json = await response.json();
         if (stopped || !Array.isArray(json?.drivers)) return;
-        setPolled(json.drivers.filter((d: any) => matchesService(d.services, service)).map((d: any) => ({
+        setPolled(json.drivers.filter((d: any) => matchesService(toVehicleInfo({ services: d.services, vehicleCategory: d.categories || (d.vehicleCategory ? [d.vehicleCategory] : []) }), service)).map((d: any) => ({
           id: `nearby-driver-${d.id}`, type: 'driver' as const, lat: Number(d.lat), lng: Number(d.lng),
           label: d.vehicleCategory, vehicleType: d.vehicleCategory, vehicleColor: d.color || undefined, vehicleIcon: d.icon || undefined,
         })));
