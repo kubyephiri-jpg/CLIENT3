@@ -158,11 +158,20 @@ export const WaitingForDriver: React.FC<WaitingForDriverProps> = ({
     if (isLoading || !orderId) return;
 
     try {
-      const isStoreDelivery = Boolean(orderData.workflowType === 'store_delivery' || isFood);
-      await updateDoc(doc(db, 'orders', orderId), {
-        driverStatus: 'waiting',
-        status: isStoreDelivery ? 'ready_for_pickup' : 'pending',
-      });
+      // The backend restarts the search from scratch (clears the drivers who already declined), exactly like a fresh confirm.
+      try {
+        const { authedPost } = await import('../services/backendApi');
+        await authedPost('/client/retry-order', { orderId });
+      } catch (e) {
+        const isStoreDelivery = Boolean(orderData.workflowType === 'store_delivery' || isFood);
+        await updateDoc(doc(db, 'orders', orderId), {
+          driverId: null,
+          excludedDriverIds: [],
+          dispatchAttempts: 0,
+          driverStatus: 'waiting',
+          status: isStoreDelivery ? 'ready_for_pickup' : 'pending',
+        });
+      }
       setShowNoDriverPopup(false);
       setProgress(0);
       setIsScanning(true);

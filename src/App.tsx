@@ -47,6 +47,7 @@ import { ActiveOrderProvider, ACTIVE_ORDER_POLICY, buildTrackingState, useActive
 import { ActiveOrderGate } from './components/ActiveOrderGate';
 import { PendingRatingHost } from './components/PendingRatingHost';
 import { CartAutoClear } from './components/CartAutoClear';
+import { OrderEventsWatcher } from './components/OrderEventsWatcher';
 import { CartOtherStoreNotice } from './components/CartOtherStoreNotice';
 
 interface AppState {
@@ -168,6 +169,7 @@ function AppContent({ userId }: { userId: string }) {
             <ActiveOrderGate isRatingModalOpen={isPendingRatingOpen} />
             <PendingRatingHost onOpenChange={setIsPendingRatingOpen} />
             <CartAutoClear />
+            <OrderEventsWatcher />
             <CartOtherStoreNotice />
             {pushToast && (
               <div className="fixed top-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-xl bg-gray-900 px-4 py-3 text-white shadow-lg" role="status">

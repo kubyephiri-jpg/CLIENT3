@@ -370,7 +370,6 @@ export const DriverComing: React.FC<DriverComingProps> = ({
         fullPolylineRef.current = null;
         setShowRouteOverlay(false);
         setStatusText('Ride cancelled');
-        if ((order as any).cancelledBy === 'driver') setDriverCancelNotice(String((order as any).cancellationReason || 'Your driver cancelled the trip.'));
         if (gpsListenerRef.current) {
           gpsListenerRef.current();
           gpsListenerRef.current = null;
