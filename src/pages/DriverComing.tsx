@@ -18,6 +18,7 @@ import { auth, db } from '../config/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { listenToDriverLocation } from '../services/trackingService';
 import polylineLib from '@mapbox/polyline';
+import { ShareRidePrompt } from '../components/ShareRidePrompt';
 import { soundManager } from '../utils/notificationSound';
 import { usePreventBack } from '../hooks/usePreventBack';
 import { useGeolocation } from '../hooks/useGeolocation';
@@ -105,6 +106,7 @@ export const DriverComing: React.FC<DriverComingProps> = ({
   onBack
 }) => {
   const navigate = useNavigate();
+  const [driverCancelNotice, setDriverCancelNotice] = useState<string | null>(null);
   const location = useLocation();
   const { profile } = useUserProfile(auth.currentUser?.uid);
   const { latitude, longitude } = useGeolocation();
@@ -368,6 +370,7 @@ export const DriverComing: React.FC<DriverComingProps> = ({
         fullPolylineRef.current = null;
         setShowRouteOverlay(false);
         setStatusText('Ride cancelled');
+        if ((order as any).cancelledBy === 'driver') setDriverCancelNotice(String((order as any).cancellationReason || 'Your driver cancelled the trip.'));
         if (gpsListenerRef.current) {
           gpsListenerRef.current();
           gpsListenerRef.current = null;
@@ -826,6 +829,25 @@ export const DriverComing: React.FC<DriverComingProps> = ({
     )}
   </AnimatePresence>
 
+  {driverCancelNotice && (
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 px-6">
+      <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl dark:bg-gray-900">
+        <h3 className="text-lg font-bold text-gray-900 dark:text-white">Your driver cancelled</h3>
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{driverCancelNotice}</p>
+        <button onClick={() => { setDriverCancelNotice(null); navigate('/', { replace: true }); }} className="mt-5 w-full rounded-2xl bg-[#5B2EFF] py-3 font-semibold text-white">OK</button>
+      </div>
+    </div>
+  )}
+  <ShareRidePrompt
+    orderId={orderId || ''}
+    active={['accepted', 'arriving', 'arrived', 'started', 'in_progress', 'on_trip'].includes(rideStatus) && !isFood}
+    pickup={orderData.pickupAddress || orderData.pickup}
+    destination={orderData.destinationAddress || orderData.destination}
+    stops={(orderData.stops || []).map((x: any) => (typeof x === 'string' ? x : x?.address || ''))}
+    driverName={driverInfo?.name}
+    plate={driverInfo?.plateNumber}
+    vehicle={[driverInfo?.vehicleColor, (driverInfo as any)?.vehicleModel].filter(Boolean).join(' ')}
+  />
   <CancelTripSheet
         open={showCancelConfirmation}
         busy={cancelBusy}

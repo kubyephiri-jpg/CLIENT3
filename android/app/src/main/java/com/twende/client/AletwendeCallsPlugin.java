@@ -100,6 +100,22 @@ public class AletwendeCallsPlugin extends Plugin {
 
     /** Called by the web app once it is ready, in case the user tapped Answer while the app was closed. */
     @PluginMethod
+    public void setSignedInUid(PluginCall call) {
+        CallStore.setUid(getContext(), call.getString("uid", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void clearToken(final PluginCall call) {
+        FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(new OnCompleteListener<Void>() {
+            @Override
+            public void onComplete(@NonNull Task<Void> task) {
+                call.resolve();
+            }
+        });
+    }
+
+    @PluginMethod
     public void getPendingAction(PluginCall call) {
         String[] p = CallStore.takePending(getContext());
         JSObject o = new JSObject();

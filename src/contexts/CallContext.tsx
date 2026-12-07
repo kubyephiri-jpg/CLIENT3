@@ -6,7 +6,7 @@ import { auth, database, db } from '../config/firebase';
 import { acceptCall, declineCall, endCall as apiEndCall, getMicPermissionState, joinChannel, MIC_BLOCKED_MESSAGE, primeMicrophone, startCall as apiStartCall, type ActiveCall, type CallCredentials, type MicError } from '../services/callService';
 import { startRingback, stopRingback } from '../utils/ringback';
 import { useActiveOrder } from '../hooks/useActiveOrder';
-import { callServiceStart, callServiceStop, cancelCallNotification, disposeNativeCalls, getCallPermissionStatus, initNativeCalls, isNative, NativeCalls, openCallSettings, requestNativeMicrophonePermission } from '../native/calls';
+import { callServiceStart, callServiceStop, cancelCallNotification, disposeNativeCalls, setSignedInUid, getCallPermissionStatus, initNativeCalls, isNative, NativeCalls, openCallSettings, requestNativeMicrophonePermission } from '../native/calls';
 
 type CallState = 'idle' | 'calling' | 'ringing' | 'in-call' | 'ended';
 type CallSnapshot = { callId: string; orderId: string; channel: string; direction: 'incoming' | 'outgoing'; peerName?: string; status: 'ringing' | 'active' | 'ended' | 'declined' | 'missed' | 'cancelled' | 'trip_ended'; expiresAt?: number; startedAt?: number; durationSeconds?: number; };
@@ -274,6 +274,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
             await removeSavedToken(currentUid);
           }
           currentUid = user.uid;
+          await setSignedInUid(user.uid);
           await initNativeCalls({
             saveToken: async token => {
               await updateDoc(doc(db, 'users', user.uid), {
@@ -298,6 +299,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         } else {
           const uid = currentUid;
           currentUid = null;
+          await setSignedInUid('');
           await disposeNativeCalls();
           if (uid) await removeSavedToken(uid);
           callServiceStop();

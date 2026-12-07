@@ -12,6 +12,15 @@ final class CallStore {
         return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /** The account signed in on this phone ("" = nobody). Pushes meant for anyone else are dropped. */
+    static void setUid(Context c, String uid) {
+        p(c).edit().putString("uid", uid == null ? "" : uid).apply();
+    }
+
+    static String getUid(Context c) {
+        return p(c).getString("uid", "");
+    }
+
     static void putPending(Context c, String action, String callId, String orderId, String type) {
         p(c).edit()
             .putString("pa", action)

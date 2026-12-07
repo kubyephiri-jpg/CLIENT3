@@ -17,6 +17,12 @@ public class CallMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(RemoteMessage message) {
         Map<String, String> d = message.getData();
         if (d == null || d.isEmpty()) return;
+        // Only the account that is signed in on this phone may receive anything.
+        String target = CallNotifier.v(d, "targetUid");
+        if (target.length() > 0) {
+            String me = CallStore.getUid(this);
+            if (me.length() == 0 || !me.equals(target)) return;
+        }
         String type = CallNotifier.v(d, "type");
 
         if ("call_ended".equals(type)) {

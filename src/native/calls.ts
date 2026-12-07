@@ -15,6 +15,8 @@ interface AletwendeCallsPlugin {
   openSettings(o: { type: 'fullScreen' | 'notifications' | 'battery' | 'app' }): Promise<void>;
   startCallService(o: { title?: string }): Promise<void>;
   stopCallService(): Promise<void>;
+  setSignedInUid(o: { uid: string }): Promise<void>;
+  clearToken(): Promise<void>;
   addListener(ev: 'callAction', cb: (a: CallAction) => void): Promise<{ remove: () => void }>;
   addListener(ev: 'token', cb: (t: { token: string }) => void): Promise<{ remove: () => void }>;
 }
@@ -97,3 +99,5 @@ export async function requestNativeMicrophonePermission(): Promise<boolean> {
 
   return false;
 }
+export const setSignedInUid = async (uid: string) => { try { await NativeCalls?.setSignedInUid({ uid }); } catch {} };
+export const clearNativePushToken = async () => { try { await NativeCalls?.clearToken(); } catch {} };
