@@ -1,3 +1,4 @@
+import { LocationFilter } from '../utils/locationFilter';
 import React, {
   createContext,
   useContext,
@@ -109,6 +110,7 @@ export const LocationProvider: React.FC<LocationProviderProps> = ({ children }) 
   // flip the UI back to a "Location is off" state once we already have a fix.
   const hadFixRef = useRef(false);
   const lastAccRef = useRef<number>(Infinity);
+  const filterRef = useRef(new LocationFilter());
   const lastFixAtRef = useRef<number>(0);
 
   // Throttled reverse geocoding: only hit the API when the user has moved a
@@ -150,12 +152,14 @@ export const LocationProvider: React.FC<LocationProviderProps> = ({ children }) 
   }, []); // No deps — uses only refs and stable setters
 
   const handleSuccess = useCallback((position: GeolocationPosition) => {
-    const { latitude: lat, longitude: lng, accuracy: acc } = position.coords;
+    const rawAcc = position.coords.accuracy;
+    // steady the fix: drop network-guess jumps and blend by accuracy (see utils/locationFilter.ts)
+    const steady = filterRef.current.update({ lat: position.coords.latitude, lng: position.coords.longitude, acc: rawAcc, t: Date.now() });
+    if (!steady) return;
+    const lat = steady.lat;
+    const lng = steady.lng;
+    const acc = rawAcc;
     const nowMs = Date.now();
-    // Ignore a much WORSE fix (e.g. a cell-tower guess) that arrives right after a good one.
-    if (hadFixRef.current && acc && acc > 150 && acc > lastAccRef.current * 2 && nowMs - lastFixAtRef.current < 20000) {
-      return;
-    }
     const improved = !!acc && acc < lastAccRef.current * 0.5;
     lastAccRef.current = acc || Infinity;
     lastFixAtRef.current = nowMs;

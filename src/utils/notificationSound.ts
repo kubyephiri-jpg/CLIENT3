@@ -1,4 +1,3 @@
-import { isNative } from '../native/calls';
 
 class SoundManager {
   private sounds: Record<string, HTMLAudioElement> = {};
@@ -25,8 +24,7 @@ class SoundManager {
       audio.volume = 0.6;
     });
 
-    if (isNative()) return;
-
+    // (also unlock inside the Android app: sounds that start without a tap, like cancelled or items, were being blocked)
     const unlock = () => {
       if (this.unlocked) return;
       this.unlocked = true;
@@ -43,18 +41,22 @@ class SoundManager {
       });
 
       window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchstart', unlock);
     };
 
     window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('touchstart', unlock, { once: true });
   }
 
   play(name: 'message' | 'arrived' | 'accepted' | 'ready' | 'readyy' | 'closed' | 'stock' | 'store' | 'picked' | 'delivered' | 'arrival' | 'items' | 'cancelled' | 'unavailable') {
     const audio = this.sounds[name];
     if (!audio) return;
 
-    audio.currentTime = 0;
+    try { audio.muted = false; audio.volume = 1; audio.currentTime = 0; } catch { /* ignore */ }
     audio.play().catch((error) => {
       console.error(`Error playing ${name} sound:`, error);
+      // second try with a fresh player
+      try { const again = new Audio(audio.src); again.volume = 1; void again.play().catch(() => undefined); } catch { /* ignore */ }
     });
   }
 }
